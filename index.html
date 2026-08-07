@@ -231,6 +231,10 @@ input[type=range]{padding:0;height:26px;accent-color:var(--accent)}
         <option value="red">🌐 Red / Router</option>
         <option value="correo">✉️ Correo</option>
         <option value="app">🗂️ Aplicación</option>
+        <option value="pc">💻 PC</option>
+        <option value="web">🔗 Sitio web</option>
+        <option value="social">👥 Red social</option>
+        <option value="juegos">🎮 Juegos</option>
         <option value="otro">🔑 Otro</option>
       </select>
       <select id="fEmpresa" onchange="render()"><option value="">Empresa: todas</option></select>
@@ -517,6 +521,10 @@ input[type=range]{padding:0;height:26px;accent-color:var(--accent)}
           <option value="red">🌐 Red / Router</option>
           <option value="correo">✉️ Correo</option>
           <option value="app">🗂️ Aplicación</option>
+          <option value="pc">💻 PC</option>
+          <option value="web">🔗 Sitio web</option>
+          <option value="social">👥 Red social</option>
+          <option value="juegos">🎮 Juegos</option>
           <option value="otro">🔑 Otro</option>
         </select>
       </div>
@@ -928,6 +936,10 @@ const TIPOS = {
   red:    {ic:'🌐', es:'Red / Router', en:'Network / Router'},
   correo: {ic:'✉️', es:'Correo', en:'Email'},
   app:    {ic:'🗂️', es:'Aplicación', en:'Application'},
+  pc:     {ic:'💻', es:'PC', en:'Computer'},
+  web:    {ic:'🔗', es:'Sitio web', en:'Website'},
+  social: {ic:'👥', es:'Red social', en:'Social network'},
+  juegos: {ic:'🎮', es:'Juegos', en:'Games'},
   otro:   {ic:'🔑', es:'Otro', en:'Other'}
 };
 function tipoLabel(key){ const d = TIPOS[key]||TIPOS.otro; return d.ic+' '+(getLang()==='en'? d.en : d.es); }
@@ -1375,6 +1387,7 @@ const DICT = {
   'Tipo de credencial':'Credential type','Tipo: todos':'Type: all','Tipo':'Type',
   '📹 DVR / Cámara':'📹 DVR / Camera','🚨 Alarma':'🚨 Alarm','🌐 Red / Router':'🌐 Network / Router',
   '✉️ Correo':'✉️ Email','🗂️ Aplicación':'🗂️ Application','🔑 Otro':'🔑 Other',
+  '💻 PC':'💻 Computer','🔗 Sitio web':'🔗 Website','👥 Red social':'👥 Social network','🎮 Juegos':'🎮 Games',
   // Dinámicos
   'Empresa: todas':'Company: all','Ciudad: todas':'City: all','Área: todas':'Area: all',
   'credenciales':'credentials','act.':'upd.',
