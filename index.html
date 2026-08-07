@@ -590,19 +590,47 @@ const PBKDF2_ITER = 600000; // I-1: reforzado (antes 310.000). decryptVault usa 
    generador-codigos.html) — así, si el código de un cliente se filtra, no afecta a los demás.
    Para dar de alta un cliente nuevo: generar su código, agregar aquí el hash que entrega la herramienta. */
 const FREE_ENTRY_LIMIT = 5;
-const UNLOCK_CODE_HASHES = [
-  '50f147152a735b00a8b9f59bd5801c32e4d77465bc86c67e7ecfb5938bcd7444', // TSI-2026-FULL (código de pruebas/demo)
+/* Cada código define un plan: limit = tope de credenciales (null = ilimitadas),
+   days = vigencia en días desde que se activa (null = sin vencimiento). Si el plan
+   vence, la app vuelve sola al límite gratuito (FREE_ENTRY_LIMIT) sin borrar nada
+   de lo ya guardado — solo bloquea crear credenciales nuevas hasta renovar.
+   Generar códigos nuevos con herramientas-internas/generador-codigos.html */
+const UNLOCK_CODES = [
+  { hash:'50f147152a735b00a8b9f59bd5801c32e4d77465bc86c67e7ecfb5938bcd7444', limit:null, days:null }, // TSI-2026-FULL (demo/pruebas, permanente)
+  { hash:'b46afe6ce51bd9cc932b3aa3719329c1689fba36dcb2276f91d0b31f15a65920', limit:null, days:7 }, // Cliente de prueba (WhatsApp) - 7/8/2026
 ];
 async function sha256Hex(str){
   const buf = await crypto.subtle.digest('SHA-256', enc.encode(str.trim().toUpperCase()));
   return [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,'0')).join('');
 }
+function currentLimit(){
+  if(vault.settings.unlimited) return Infinity; // compat: bóvedas desbloqueadas con el sistema anterior
+  const p = vault.settings.plan;
+  if(!p) return FREE_ENTRY_LIMIT;
+  if(p.expiresAt && Date.now() > p.expiresAt) return FREE_ENTRY_LIMIT;
+  return p.limit===null ? Infinity : p.limit;
+}
+function isPermanentUnlimited(){
+  return !!vault.settings.unlimited || !!(vault.settings.plan && vault.settings.plan.limit===null && !vault.settings.plan.expiresAt);
+}
+function planStatusTxt(){
+  const en = getLang()==='en';
+  if(vault.settings.unlimited) return '';
+  const p = vault.settings.plan;
+  if(!p) return en ? ` (trial, max ${FREE_ENTRY_LIMIT})` : ` (prueba, máx. ${FREE_ENTRY_LIMIT})`;
+  if(p.expiresAt && Date.now() > p.expiresAt) return en ? ` (plan expired, back to trial max ${FREE_ENTRY_LIMIT})` : ` (plan vencido, volvió a prueba máx. ${FREE_ENTRY_LIMIT})`;
+  if(!p.expiresAt) return ''; // plan permanente activo, sin nota
+  const limTxt = p.limit===null ? (en?'unlimited':'ilimitadas') : (en?`max ${p.limit}`:`máx. ${p.limit}`);
+  const diasRest = Math.max(0, Math.ceil((p.expiresAt - Date.now())/86400000));
+  return en ? ` (${limTxt}, ${diasRest} day(s) left)` : ` (${limTxt}, quedan ${diasRest} día(s))`;
+}
 async function tryUnlockCode(code){
   if(!code) return false;
   const hash = await sha256Hex(code);
-  if(!UNLOCK_CODE_HASHES.includes(hash)) return false;
-  vault.settings.unlimited = true;
-  logEv('🔓 Versión completa desbloqueada');
+  const match = UNLOCK_CODES.find(c=>c.hash===hash);
+  if(!match) return false;
+  vault.settings.plan = { limit: match.limit, expiresAt: match.days ? Date.now()+match.days*86400000 : null };
+  logEv('🔓 Plan activado: ' + (match.limit===null?'ilimitado':match.limit+' credenciales') + (match.days? ' por '+match.days+' día(s)' : ', sin vencimiento'));
   await persist();
   return true;
 }
@@ -978,8 +1006,7 @@ function render(){
   document.getElementById('numRed').textContent=red;
   document.getElementById('numYel').textContent=yel;
   document.getElementById('numGrn').textContent=grn;
-  const trialTxt = vault.settings.unlimited ? '' : (getLang()==='en' ? ` (trial, max ${FREE_ENTRY_LIMIT})` : ` (prueba, máx. ${FREE_ENTRY_LIMIT})`);
-  document.getElementById('entryCount').textContent = vault.entries.length + ' ' + t('credenciales') + trialTxt + ' · ' + (vault.updatedAt? t('act.')+' '+new Date(vault.updatedAt).toLocaleDateString('es-CO') : '');
+  document.getElementById('entryCount').textContent = vault.entries.length + ' ' + t('credenciales') + planStatusTxt() + ' · ' + (vault.updatedAt? t('act.')+' '+new Date(vault.updatedAt).toLocaleDateString('es-CO') : '');
   ['dashRed','dashYel','dashGrn'].forEach((id,i)=>{
     document.getElementById(id).classList.toggle('sel', dashFilter===['vencida','pronto','ok'][i]);
   });
@@ -1133,7 +1160,7 @@ async function delEntry(id){
 
 /* ---------- Editor ---------- */
 function openEditor(id){
-  if(!id && !vault.settings.unlimited && vault.entries.length >= FREE_ENTRY_LIMIT){
+  if(!id && vault.entries.length >= currentLimit()){
     showLimitModal();
     return;
   }
@@ -1166,7 +1193,7 @@ function genInto(){
   document.getElementById('ePass').type='text';
 }
 async function saveEntry(){
-  if(!editingId && !vault.settings.unlimited && vault.entries.length >= FREE_ENTRY_LIMIT){
+  if(!editingId && vault.entries.length >= currentLimit()){
     closeEditor(); showLimitModal(); return;
   }
   const g = id=>document.getElementById(id).value.trim();
@@ -1257,7 +1284,7 @@ function loadSettingsUI(){
   document.getElementById('setRotation').value = vault.settings.rotationDays||30;
   document.getElementById('setWarn').value = vault.settings.warnDays||5;
   document.getElementById('setAutolock').value = vault.settings.autolockMin||5;
-  document.getElementById('menuUnlock').classList.toggle('hidden', !!vault.settings.unlimited);
+  document.getElementById('menuUnlock').classList.toggle('hidden', isPermanentUnlimited());
   updateNotifBtn();
 }
 async function saveSettings(){
