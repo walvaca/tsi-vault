@@ -2,11 +2,14 @@
    Estrategia: si hay internet, siempre trae la versión más nueva (y la guarda en caché
    de paso); si no hay internet, sirve la última copia guardada. Nunca toca las llamadas
    a Google (Drive / Identity) — esas necesitan conexión real y ya manejan su propio error. */
-const CACHE_NAME = 'tsi-vault-v1';
-const ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './logo.svg'];
+const CACHE_NAME = 'tsi-vault-v2';
+const ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(ASSETS)));
+  // cache.add() por archivo (no addAll): si uno falla, no se pierde el resto.
+  e.waitUntil(caches.open(CACHE_NAME).then(cache =>
+    Promise.all(ASSETS.map(a => cache.add(a).catch(err => console.error('No se pudo cachear', a, err))))
+  ));
   self.skipWaiting();
 });
 
