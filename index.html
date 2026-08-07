@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://www.googleapis.com https://oauth2.googleapis.com https://accounts.google.com; frame-src https://accounts.google.com; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://www.googleapis.com https://oauth2.googleapis.com https://accounts.google.com https://tsi-vault-codigos.waltvcsmth.workers.dev; frame-src https://accounts.google.com; base-uri 'self'; form-action 'self'; object-src 'none'">
 <meta name="theme-color" content="#0d1421">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
@@ -598,6 +598,37 @@ const FREE_ENTRY_LIMIT = 5;
 const UNLOCK_CODES = [
   { hash:'50f147152a735b00a8b9f59bd5801c32e4d77465bc86c67e7ecfb5938bcd7444', limit:null, days:null }, // TSI-2026-FULL (demo/pruebas, permanente)
   { hash:'b46afe6ce51bd9cc932b3aa3719329c1689fba36dcb2276f91d0b31f15a65920', limit:null, days:7 }, // Cliente de prueba (WhatsApp) - 7/8/2026
+  // Lote de 30 códigos pre-generados para repartir en el stand sin depender de subir archivos en vivo (ver lote-lista-cliente.txt)
+  { hash:'328241800189f40099dd1bc02f22900215a93d4eaaeee498301e9b3e7990952e', limit:null, days:7 }, // Stand ESS+ #1 - 7/8/2026
+  { hash:'cc63124eddb51d65eb9b60cbf08c347f40e710f732285cf768cf3eb4823e7385', limit:null, days:7 }, // Stand ESS+ #2 - 7/8/2026
+  { hash:'89ef86ff2540d3004f4290b451b1d72e3625b1708a5cedda9c91705bde3f9b09', limit:null, days:7 }, // Stand ESS+ #3 - 7/8/2026
+  { hash:'062f64a1475ad3adc44a9531eb75dd34d3ecca2902339925410a8616f008715e', limit:null, days:7 }, // Stand ESS+ #4 - 7/8/2026
+  { hash:'1f24be102082c9e293b0fe37ba34e5bf5fd160b76fa0af9f266d7cb0f0d9f4f8', limit:null, days:7 }, // Stand ESS+ #5 - 7/8/2026
+  { hash:'c7e5b97f0fac393b0ed474c50ef2f228b9ab94037d0f32eb1a7708abe2f7c8c9', limit:null, days:7 }, // Stand ESS+ #6 - 7/8/2026
+  { hash:'97144eedb8f0a393c64c709c10a6dc90c63f7c3d181282af990e363a16ad7a17', limit:null, days:7 }, // Stand ESS+ #7 - 7/8/2026
+  { hash:'3138b29f9a33201d777116066fc000ac494b34201cde94abab16b03773eb099d', limit:null, days:7 }, // Stand ESS+ #8 - 7/8/2026
+  { hash:'d939276e840808cd8d10f2539802a37b152a5be228c2c8db3bd8814d26d08f82', limit:null, days:7 }, // Stand ESS+ #9 - 7/8/2026
+  { hash:'3d44b6006797d818210736ead81a519a36a43d87730898105e42fefde005cd57', limit:null, days:7 }, // Stand ESS+ #10 - 7/8/2026
+  { hash:'71172abfa952000bc5745d722e98c7133d764659b4e0166a187b909c5b44d596', limit:null, days:7 }, // Stand ESS+ #11 - 7/8/2026
+  { hash:'220330c5d0749e1af3e4cb27a6baa5988466469762412086932aba4b3895622b', limit:null, days:7 }, // Stand ESS+ #12 - 7/8/2026
+  { hash:'1163edb5e12805acfebac90255039cdb28a2a4bc51cd1aba091f4856a9e2862a', limit:null, days:7 }, // Stand ESS+ #13 - 7/8/2026
+  { hash:'1d60aa6c8e9643baf612571a343c5255ff3545a29a505eb7a6baaa5bc6182fc6', limit:null, days:7 }, // Stand ESS+ #14 - 7/8/2026
+  { hash:'0ff918c06f9f105a44a7cdbd4ea53d620c4766969e6f476338aed627c44fc8b9', limit:null, days:7 }, // Stand ESS+ #15 - 7/8/2026
+  { hash:'d695e50ee3ea5c06f870189f83dd2356a406014676b6a741bf08690809efa0c9', limit:null, days:7 }, // Stand ESS+ #16 - 7/8/2026
+  { hash:'6092f497f32f64846a74366f8e7fe8a13c9c662ec3bb2e722762377eb8905cd8', limit:null, days:7 }, // Stand ESS+ #17 - 7/8/2026
+  { hash:'ee08dd91b15ad2a12ba927f89217f7f43b6cd7abcbc640a6a4060509d742c3e3', limit:null, days:7 }, // Stand ESS+ #18 - 7/8/2026
+  { hash:'f1ce67e8cd56ddbf1e19e8cdd01b36f8d363deface4af72407771ff47ca02f35', limit:null, days:7 }, // Stand ESS+ #19 - 7/8/2026
+  { hash:'1117531f2333cea51e4500d3b629a88bfb9daf9606b48f14d8d9c3646040eafc', limit:null, days:7 }, // Stand ESS+ #20 - 7/8/2026
+  { hash:'8b2a04ea2a4ae30031342cd3b7af41ab1bfb7b12835724a6dcb37b9eb9bae2ab', limit:null, days:7 }, // Stand ESS+ #21 - 7/8/2026
+  { hash:'6f830092b6823723be3dc941d0214655f72d649d24f750565689bb620da1c336', limit:null, days:7 }, // Stand ESS+ #22 - 7/8/2026
+  { hash:'45067468e8b4bd783bd34ae0e9465b9d977d75cd9383a6db3f9c6b8f710f8049', limit:null, days:7 }, // Stand ESS+ #23 - 7/8/2026
+  { hash:'3649c25fda4126019a2ae30fbcfa6497e3a41308f765b077fec85292bf6ad394', limit:null, days:7 }, // Stand ESS+ #24 - 7/8/2026
+  { hash:'734f38a434f02231b62fffa766e7adadd0dbbfc139d69215bef501e4db1fa208', limit:null, days:7 }, // Stand ESS+ #25 - 7/8/2026
+  { hash:'fd486596ad5f5f25261fd11be6e6e55b20f4ee96daa81954346962de5ffc1cf3', limit:null, days:7 }, // Stand ESS+ #26 - 7/8/2026
+  { hash:'d33e543044ecbb3b167d04aa160acfc7516e3c8628e758665d014b9b0daa56e1', limit:null, days:7 }, // Stand ESS+ #27 - 7/8/2026
+  { hash:'0238f75408000d734154e33a7250752037c681aa083b194ba63a0b608b8aca9a', limit:null, days:7 }, // Stand ESS+ #28 - 7/8/2026
+  { hash:'bdf3200e81e573cc492390ddaad3aee7ae2cc08c2a7a522c27dc45d565dcb7bc', limit:null, days:7 }, // Stand ESS+ #29 - 7/8/2026
+  { hash:'86d494e03e539564c5151e85679c75d534ded300a4cadfbe4188422d83e25b39', limit:null, days:7 }, // Stand ESS+ #30 - 7/8/2026
 ];
 async function sha256Hex(str){
   const buf = await crypto.subtle.digest('SHA-256', enc.encode(str.trim().toUpperCase()));
@@ -624,10 +655,21 @@ function planStatusTxt(){
   const diasRest = Math.max(0, Math.ceil((p.expiresAt - Date.now())/86400000));
   return en ? ` (${limTxt}, ${diasRest} day(s) left)` : ` (${limTxt}, quedan ${diasRest} día(s))`;
 }
+const CODES_API = 'https://tsi-vault-codigos.waltvcsmth.workers.dev/validar';
 async function tryUnlockCode(code){
   if(!code) return false;
   const hash = await sha256Hex(code);
-  const match = UNLOCK_CODES.find(c=>c.hash===hash);
+  let match = UNLOCK_CODES.find(c=>c.hash===hash);
+  if(!match){
+    // No está en la lista guardada en el archivo: preguntamos al servicio en vivo
+    // (por si Walter generó este código después del último despliegue). Si no hay
+    // internet o el servicio no responde, simplemente no se activa — no rompe nada.
+    try{
+      const r = await fetch(CODES_API, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({hash})});
+      const d = await r.json();
+      if(d.valid) match = { limit: d.limit, days: d.days };
+    }catch(e){ /* sin conexión: seguimos sin activar */ }
+  }
   if(!match) return false;
   vault.settings.plan = { limit: match.limit, expiresAt: match.days ? Date.now()+match.days*86400000 : null };
   logEv('🔓 Plan activado: ' + (match.limit===null?'ilimitado':match.limit+' credenciales') + (match.days? ' por '+match.days+' día(s)' : ', sin vencimiento'));
