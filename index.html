@@ -620,7 +620,7 @@ let editingId = null;
 let dashFilter = '';
 let lockTimer = null;
 let expandedIds = new Set();      // credenciales expandidas
-let collapsedGroups = new Set();  // grupos de empresa colapsados
+let expandedGroups = new Set();  // grupos de empresa expandidos (por defecto todos empiezan colapsados)
 let groupNames = [];
 
 /* ---------- Utilidades cripto ---------- */
@@ -1009,7 +1009,7 @@ function render(){
   groupNames = Object.keys(groups).sort((a,b)=>a.localeCompare(b,'es'));
   list.innerHTML = groupNames.map((emp,gi)=>{
     const arr = groups[emp];
-    const col = collapsedGroups.has(emp);
+    const col = !expandedGroups.has(emp);
     return `<div class="group-head" onclick="toggleGroup(${gi})">
         <span class="chev">${col? '▸':'▾'}</span>🏢 ${esc(emp)}<span class="gcount">${arr.length}</span>
       </div>` + (col ? '' : arr.map(entryHTML).join(''));
@@ -1059,7 +1059,7 @@ function toggleEntry(id){
 }
 function toggleGroup(gi){
   const g = groupNames[gi];
-  collapsedGroups.has(g) ? collapsedGroups.delete(g) : collapsedGroups.add(g);
+  expandedGroups.has(g) ? expandedGroups.delete(g) : expandedGroups.add(g);
   render();
 }
 
