@@ -2,7 +2,7 @@
    Estrategia: si hay internet, siempre trae la versión más nueva (y la guarda en caché
    de paso); si no hay internet, sirve la última copia guardada. Nunca toca las llamadas
    a Google (Drive / Identity) — esas necesitan conexión real y ya manejan su propio error. */
-const CACHE_NAME = 'tsi-vault-v2';
+const CACHE_NAME = 'tsi-vault-v3';
 const ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {

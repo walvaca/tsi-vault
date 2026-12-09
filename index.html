@@ -567,7 +567,7 @@ input[type=range]{padding:0;height:26px;accent-color:var(--accent)}
     <a class="btn btn-sec" style="display:block;margin-top:10px;text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/573107567232?text=Hola%2C%20quiero%20adquirir%20la%20versi%C3%B3n%20completa%20de%20TSI%20Vault%20(credenciales%20ilimitadas).">💬 Escríbenos por WhatsApp</a>
     <div style="margin-top:18px;text-align:left">
       <label>¿Ya tienes un código de desbloqueo?</label>
-      <input id="unlockCodeInput" placeholder="Escribe tu código" autocomplete="off">
+      <input id="unlockCodeInput" placeholder="Escribe tu código o pega tu licencia" autocomplete="off">
       <button class="btn btn-sec" style="width:100%;margin-top:10px" onclick="submitUnlockCode()">Desbloquear</button>
       <div id="unlockMsg" style="font-size:12.5px;margin-top:6px;min-height:16px"></div>
     </div>
@@ -630,6 +630,34 @@ const UNLOCK_CODES = [
   { hash:'bdf3200e81e573cc492390ddaad3aee7ae2cc08c2a7a522c27dc45d565dcb7bc', limit:null, days:7 }, // Stand ESS+ #29 - 7/8/2026
   { hash:'86d494e03e539564c5151e85679c75d534ded300a4cadfbe4188422d83e25b39', limit:null, days:7 }, // Stand ESS+ #30 - 7/8/2026
 ];
+/* Licencias firmadas (TSI1.<datos>.<firma>): las emite Walter con
+   herramientas-internas/generador-licencias.html usando su llave privada, que nunca sale
+   de su PC. La app solo tiene la llave PÚBLICA: puede comprobar una licencia pero no
+   fabricarla, así que nadie puede inventar una ni cambiarle la empresa, el plan o la fecha.
+   Este sistema es independiente del cifrado de la bóveda (no toca dek ni masterPw). */
+const LIC_PUBKEY = { kty:'EC', crv:'P-256', x:'xJR7vOtkFrM1x_6QbFV4FZCs1YYnfmXxYmTBu1S_-Zc', y:'aNA7eW60i6EeHOqP4jmujd9KksETJcwg3g_ylsoC6mQ' };
+let licVerified = null; // la licencia (texto) que ya se comprobó en esta sesión
+const unb64u = s => unb64(s.replace(/-/g,'+').replace(/_/g,'/') + '==='.slice((s.length+3)%4));
+async function verifyLicense(lic){
+  try{
+    const m = /^TSI1\.([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)$/.exec((lic||'').trim());
+    if(!m) return null;
+    const key = await crypto.subtle.importKey('jwk', LIC_PUBKEY, {name:'ECDSA', namedCurve:'P-256'}, false, ['verify']);
+    const ok = await crypto.subtle.verify({name:'ECDSA', hash:'SHA-256'}, key, unb64u(m[2]), enc.encode(m[1]));
+    if(!ok) return null;
+    const d = JSON.parse(dec.decode(unb64u(m[1])));
+    return (d && d.v===1 && d.e) ? d : null;
+  }catch(e){ return null; }
+}
+async function checkStoredLicense(){
+  const p = vault && vault.settings.plan;
+  if(!p || !p.lic) return;
+  const d = await verifyLicense(p.lic);
+  if(d){ licVerified = p.lic; vault.settings.plan = { limit:d.l, expiresAt:d.x, empresa:d.e, licId:d.id, lic:p.lic }; }
+  else { licVerified = null; logEv('⚠️ Licencia inválida descartada'); vault.settings.plan = null; persistQuiet(); }
+  render();
+}
+function licEmpresa(){ const p = vault && vault.settings.plan; return (p && p.lic && p.lic===licVerified) ? p.empresa : ''; }
 async function sha256Hex(str){
   const buf = await crypto.subtle.digest('SHA-256', enc.encode(str.trim().toUpperCase()));
   return [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,'0')).join('');
@@ -638,11 +666,13 @@ function currentLimit(){
   if(vault.settings.unlimited) return Infinity; // compat: bóvedas desbloqueadas con el sistema anterior
   const p = vault.settings.plan;
   if(!p) return FREE_ENTRY_LIMIT;
+  if(p.lic && p.lic!==licVerified) return FREE_ENTRY_LIMIT; // licencia firmada aún sin comprobar (o alterada)
   if(p.expiresAt && Date.now() > p.expiresAt) return FREE_ENTRY_LIMIT;
   return p.limit===null ? Infinity : p.limit;
 }
 function isPermanentUnlimited(){
-  return !!vault.settings.unlimited || !!(vault.settings.plan && vault.settings.plan.limit===null && !vault.settings.plan.expiresAt);
+  const p = vault.settings.plan;
+  return !!vault.settings.unlimited || !!(p && (!p.lic || p.lic===licVerified) && p.limit===null && !p.expiresAt);
 }
 function planStatusTxt(){
   const en = getLang()==='en';
@@ -650,14 +680,25 @@ function planStatusTxt(){
   const p = vault.settings.plan;
   if(!p) return en ? ` (trial, max ${FREE_ENTRY_LIMIT})` : ` (prueba, máx. ${FREE_ENTRY_LIMIT})`;
   if(p.expiresAt && Date.now() > p.expiresAt) return en ? ` (plan expired, back to trial max ${FREE_ENTRY_LIMIT})` : ` (plan vencido, volvió a prueba máx. ${FREE_ENTRY_LIMIT})`;
-  if(!p.expiresAt) return ''; // plan permanente activo, sin nota
+  const lic = licEmpresa() ? (en ? ` · licensed to ${licEmpresa()}` : ` · licenciado a ${licEmpresa()}`) : '';
+  if(p.lic && !lic) return en ? ` (checking license…)` : ` (verificando licencia…)`;
+  if(!p.expiresAt) return lic ? ` (${lic.slice(3)})` : ''; // plan permanente activo
   const limTxt = p.limit===null ? (en?'unlimited':'ilimitadas') : (en?`max ${p.limit}`:`máx. ${p.limit}`);
   const diasRest = Math.max(0, Math.ceil((p.expiresAt - Date.now())/86400000));
-  return en ? ` (${limTxt}, ${diasRest} day(s) left)` : ` (${limTxt}, quedan ${diasRest} día(s))`;
+  return en ? ` (${limTxt}, ${diasRest} day(s) left${lic})` : ` (${limTxt}, quedan ${diasRest} día(s)${lic})`;
 }
 const CODES_API = 'https://tsi-vault-codigos.waltvcsmth.workers.dev/validar';
 async function tryUnlockCode(code){
   if(!code) return false;
+  if(/^TSI1\./.test(code.trim())){
+    const d = await verifyLicense(code);
+    if(!d || (d.x && Date.now() > d.x)) return false;
+    vault.settings.plan = { limit:d.l, expiresAt:d.x, empresa:d.e, licId:d.id, lic:code.trim() };
+    licVerified = code.trim();
+    logEv('🔏 Licencia ' + d.id + ' activada para ' + d.e + ': ' + (d.l===null?'ilimitada':d.l+' credenciales') + (d.x? ' hasta '+new Date(d.x).toLocaleDateString('es-CO') : ', sin vencimiento'));
+    await persist();
+    return true;
+  }
   const hash = await sha256Hex(code);
   let match = UNLOCK_CODES.find(c=>c.hash===hash);
   if(!match){
@@ -978,6 +1019,7 @@ function enterApp(){
   document.getElementById('lockScreen').classList.add('hidden');
   document.getElementById('app').classList.remove('hidden');
   loadSettingsUI(); render(); resetLockTimer(); checkNotify();
+  checkStoredLicense();
   if(driveClientIdGet()) driveSync(true); // sincroniza al desbloquear
 }
 
@@ -1632,6 +1674,7 @@ button{margin-top:12px;padding:8px 16px;font-size:13px;cursor:pointer}@media pri
 <div class="sub">${t('Generado:')} ${new Date().toLocaleString('es-CO')}</div>
 ${p.nombre? `<div class="sub">${t('Responsable:')} ${esc(p.nombre)}${p.cargo? ' · '+esc(p.cargo):''}${p.empresa? ' · '+esc(p.empresa):''}</div>`:''}
 ${p.mail||p.tel? `<div class="sub">${t('Contacto:')} ${esc(p.mail||'')}${p.tel? ' · '+esc(p.tel):''}</div>`:''}
+${licEmpresa()? `<div class="sub">${getLang()==='en'?'Licensed to':'Licenciado a'}: <b>${esc(licEmpresa())}</b> · TSI Vault</div>`:''}
 <div class="sub"><b>${t('Total:')} ${rows.length} ${t('credenciales')} · ${t('Vencidas')}: ${venc} · ${t('Por vencer_')}: ${pron} · ${t('Al día')}: ${rows.length-venc-pron}</b></div>
 <button onclick="window.print()">${t('🖨️ Imprimir / Guardar como PDF')}</button>
 <table><tr><th>${t('Tipo')}</th><th>${t('Empresa')}</th><th>${t('Ciudad')}</th><th>${t('Área')}</th><th>${t('Aplicación / Equipo')}</th><th>${t('Usuario')}</th><th>${t('Creada')}</th><th>${t('Último cambio')}</th><th>${t('Frecuencia')}</th><th>${t('Estado')}</th></tr>
