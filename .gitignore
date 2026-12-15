@@ -1,0 +1,8 @@
+# Documentos internos/comerciales de TSI — nunca deben llegar al repositorio público.
+# Aunque algún día se arrastre la carpeta completa a GitHub por error, git ignora esto.
+/comercial/
+/herramientas-internas/
+
+# Notas internas para Claude (describen la seguridad de la app) — no van al repositorio público.
+/CLAUDE.md
+/Claude outputs/
