@@ -221,7 +221,7 @@ input[type=range]{padding:0;height:26px;accent-color:var(--accent)}
     </div>
     <div id="alertBanner" class="hidden"></div>
     <div class="search-row">
-      <input type="search" id="search" placeholder="🔍 Buscar aplicación, usuario, sede…" oninput="render()">
+      <input type="search" id="search" name="tsi-buscar" autocomplete="off" placeholder="🔍 Buscar aplicación, usuario, sede…" oninput="render()">
     </div>
     <div class="filters">
       <select id="fTipo" onchange="render()">
@@ -418,6 +418,7 @@ input[type=range]{padding:0;height:26px;accent-color:var(--accent)}
     <div class="set-card">
       <h4>☁️ Google Drive</h4>
       <p id="driveStatus">No configurado. Pega tu ID de cliente OAuth (se crea una sola vez en Google Cloud Console).</p>
+      <button id="driveReplaceBtn" class="btn btn-danger hidden" style="width:100%;margin-bottom:12px" onclick="driveReplace()">⬆️ Reemplazar el archivo de Drive con esta bóveda</button>
       <label>ID de cliente OAuth</label>
       <input id="driveClientId" placeholder="123456789-abc123.apps.googleusercontent.com" autocomplete="off">
       <div style="display:flex;gap:10px;margin-top:12px;flex-wrap:wrap">
@@ -1467,6 +1468,7 @@ const DICT = {
   // Drive
   '☁️ Google Drive':'☁️ Google Drive','ID de cliente OAuth':'OAuth client ID',
   'Guardar ID':'Save ID','☁️ Conectar y sincronizar':'☁️ Connect & sync',
+  '⬆️ Reemplazar el archivo de Drive con esta bóveda':'⬆️ Replace the Drive file with this vault',
   'No configurado. Pega tu ID de cliente OAuth (se crea una sola vez en Google Cloud Console).':'Not configured. Paste your OAuth client ID (created once in Google Cloud Console).',
   // Respaldo
   '📤 Exportar bóveda cifrada':'📤 Export encrypted vault','Exportar archivo .tsi':'Export .tsi file',
@@ -1760,7 +1762,42 @@ async function bioUnlock(){
    TSI-Vault-sync.tsi viaja SIEMPRE cifrado con AES-256. */
 const DRIVE_FILE = 'TSI-Vault-sync.tsi';
 const DRIVE_ID_KEY = 'tsi_drive_client_id';
-let cachedTok = null, tokExp = 0, syncTimer = null, syncing = false;
+let cachedTok = null, tokExp = 0, syncTimer = null, syncing = false, pendingReplaceId = null;
+
+/* Abre los datos de un archivo de Drive con la llave interna (DEK) de esta bóveda.
+   Solo sirve si el archivo salió de esta misma bóveda; si no, falla y no pasa nada. */
+async function decryptDataWithDek(blob, dekBytes){
+  if(!blob || !blob.wraps || !blob.data || !dekBytes) throw new Error('sin DEK');
+  const dekKey = await crypto.subtle.importKey('raw', dekBytes, 'AES-GCM', false, ['decrypt']);
+  const plain = await crypto.subtle.decrypt({name:'AES-GCM', iv:unb64(blob.data.iv)}, dekKey, unb64(blob.data.ct));
+  return JSON.parse(dec.decode(plain));
+}
+function showReplaceBtn(on){
+  const b = document.getElementById('driveReplaceBtn');
+  if(b) b.classList.toggle('hidden', !on);
+}
+/* Cuando el archivo de Drive no se puede abrir con la clave de este equipo, el usuario puede
+   sobrescribirlo con la bóveda de este equipo (siempre cifrada). Pide confirmación antes. */
+async function driveReplace(){
+  if(!vault || !masterPw || !pendingReplaceId) return;
+  if(syncing) return toast('⏳ Ya hay una sincronización en curso…');
+  if(!confirm('Se reemplazará el archivo TSI-Vault-sync.tsi de tu Drive con las '+vault.entries.length+' credenciales de ESTE equipo.\n\nLo que solo exista en el archivo actual de Drive se perderá (Google Drive guarda la versión anterior unos 30 días en "Administrar versiones").\n\n¿Continuar?')) return;
+  syncing = true;
+  setSyncStatus('⏳ Reemplazando el archivo de Drive…');
+  try{
+    const tok = await getToken(true);
+    await driveUpload(tok, pendingReplaceId);
+    pendingReplaceId = null; showReplaceBtn(false);
+    logEv('⬆️ Archivo de Drive reemplazado con la bóveda de este equipo'); persistQuiet();
+    setSyncStatus('✅ Archivo de Drive reemplazado ('+vault.entries.length+' credenciales). Pulsa ☁️ en tus otros equipos.');
+    toast('☁️ Archivo de Drive reemplazado');
+  }catch(e){
+    console.error('Replace:', e);
+    setSyncStatus('❌ No se pudo reemplazar el archivo de Drive. Revisa tu conexión y vuelve a intentarlo.');
+    toast('❌ Error al reemplazar');
+  }
+  syncing = false;
+}
 
 function driveClientIdGet(){ return localStorage.getItem(DRIVE_ID_KEY) || ''; }
 function saveDriveId(){
@@ -1787,16 +1824,19 @@ async function getToken(interactive){
   if(cachedTok && Date.now() < tokExp - 60000) return cachedTok;
   await loadGis();
   return new Promise((resolve, reject)=>{
+    // Si Google nunca responde (ventana bloqueada o cerrada sin aviso), no dejar la sync colgada
+    const tmo = setTimeout(()=>reject(new Error('timeout token')), interactive ? 120000 : 15000);
+    const ok = v=>{ clearTimeout(tmo); resolve(v); }, fail = e=>{ clearTimeout(tmo); reject(e); };
     const tc = google.accounts.oauth2.initTokenClient({
       client_id: driveClientIdGet(),
       scope: 'https://www.googleapis.com/auth/drive.file',
       callback: r=>{
-        if(r.error) return reject(r);
+        if(r.error) return fail(r);
         cachedTok = r.access_token;
         tokExp = Date.now() + (r.expires_in ? r.expires_in*1000 : 3600000);
-        resolve(cachedTok);
+        ok(cachedTok);
       },
-      error_callback: e=>reject(e)
+      error_callback: e=>fail(e)
     });
     tc.requestAccessToken({prompt: interactive ? '' : 'none'});
   });
@@ -1823,7 +1863,8 @@ function scheduleAutoSync(){
   syncTimer = setTimeout(()=>driveSync(true), 4000);
 }
 async function driveSync(auto){
-  if(!vault || !masterPw || syncing) return;
+  if(!vault || !masterPw) return;
+  if(syncing){ if(!auto) toast('⏳ Ya hay una sincronización en curso…'); return; }
   if(!navigator.onLine){
     setSyncStatus('🔌 Sin conexión a internet');
     if(!auto) toast('⚠️ Sin conexión a internet, no se pudo sincronizar');
@@ -1838,10 +1879,13 @@ async function driveSync(auto){
   setSyncStatus('⏳ Sincronizando…');
   try{
     let tok;
-    try{ tok = await getToken(false); }
-    catch(e){
-      if(auto){ setSyncStatus('🔌 Pulsa ☁️ para conectar con Google'); syncing=false; return; }
-      tok = await getToken(true); // abre la ventana de Google para autorizar
+    if(auto){
+      try{ tok = await getToken(false); }
+      catch(e){ setSyncStatus('🔌 Pulsa ☁️ para conectar con Google'); syncing=false; return; }
+    } else {
+      // Al pulsar ☁️ se pide el permiso de una vez, mientras el clic aún cuenta como gesto
+      // del usuario; si antes se intenta en silencio, el navegador del PC bloquea la ventana de Google.
+      tok = await getToken(true);
     }
     const q = encodeURIComponent(`name='${DRIVE_FILE}' and trashed=false`);
     const fr = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,modifiedTime)`,
@@ -1859,12 +1903,21 @@ async function driveSync(auto){
         {headers:{Authorization:'Bearer '+tok}});
       if(!dr.ok) throw new Error('download '+dr.status);
       const blob = await dr.json();
-      let remote;
+      let remote, staleWraps = false;
       try{ remote = (await decryptVault(blob, masterPw)).vaultObj; }
       catch(e){
-        setSyncStatus('❌ El archivo de Drive usa OTRA clave maestra. Usa la misma clave en todos los dispositivos.');
-        syncing = false; return;
+        // Si este equipo cambió la clave maestra (o la restableció con la Llave de Recuperación),
+        // el archivo de Drive sigue envuelto con la clave anterior, pero los datos los cifra la
+        // MISMA llave interna (DEK) de esta bóveda: se abren con ella y se vuelve a subir el archivo
+        // con la clave nueva.
+        try{ remote = await decryptDataWithDek(blob, dek); staleWraps = true; }
+        catch(e2){
+          setSyncStatus('❌ El archivo de Drive usa OTRA clave maestra. Usa la misma clave en todos los dispositivos, o reemplaza el archivo de Drive con esta bóveda.');
+          pendingReplaceId = id; showReplaceBtn(true);
+          syncing = false; return;
+        }
       }
+      pendingReplaceId = null; showReplaceBtn(false);
       normalizeVault(remote);
       // C-1: combina credencial por credencial (por id + fecha de edición) en vez de "todo o nada",
       // para no perder cambios hechos en otro dispositivo entre una sincronización y otra.
@@ -1879,7 +1932,7 @@ async function driveSync(auto){
 
       const changedLocally = JSON.stringify(sortById(mergedEntries)) !== JSON.stringify(sortById(localEntriesBefore))
         || JSON.stringify(sortById(prunedTomb)) !== JSON.stringify(sortById(localTombBefore));
-      const remoteNeedsUpdate = JSON.stringify(sortById(mergedEntries)) !== JSON.stringify(sortById(remote.entries))
+      const remoteNeedsUpdate = staleWraps || JSON.stringify(sortById(mergedEntries)) !== JSON.stringify(sortById(remote.entries))
         || JSON.stringify(sortById(prunedTomb)) !== JSON.stringify(sortById(remote.tombstones));
 
       if(changedLocally || rT > lT){
@@ -1890,7 +1943,7 @@ async function driveSync(auto){
       }
       if(remoteNeedsUpdate){
         await driveUpload(tok, id);
-        logEv('⬆️ Drive actualizado con la combinación'); persistQuiet();
+        logEv(staleWraps ? '🔐 Archivo de Drive actualizado con la clave maestra nueva' : '⬆️ Drive actualizado con la combinación'); persistQuiet();
       }
       if(changedLocally && remoteNeedsUpdate) setSyncStatus('🔀 Combinado entre dispositivos ('+vault.entries.length+' credenciales)');
       else if(changedLocally) setSyncStatus('⬇️ Datos actualizados desde Drive ('+vault.entries.length+' credenciales)');
@@ -1901,7 +1954,13 @@ async function driveSync(auto){
     if(!auto) toast('☁️ Sincronización completa');
   }catch(e){
     console.error('Sync:', e);
-    setSyncStatus('❌ Error de sincronización. Revisa tu conexión o el ID de cliente.');
+    const tipo = (e && (e.type || e.error || e.message)) || '';
+    if(/popup_failed|popup_closed|timeout token/.test(tipo))
+      setSyncStatus('❌ No se abrió o se cerró la ventana de Google. Permite ventanas emergentes para esta app y pulsa ☁️ otra vez.');
+    else if(/access_denied/.test(tipo))
+      setSyncStatus('❌ No se dio permiso a Google Drive. Pulsa ☁️ y acepta el permiso.');
+    else
+      setSyncStatus('❌ Error de sincronización ('+tipo+'). Revisa tu conexión o el ID de cliente.');
     if(!auto) toast('❌ Error al sincronizar');
   }
   syncing = false;
