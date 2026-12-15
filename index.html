@@ -163,6 +163,9 @@ input[type=range]{padding:0;height:26px;accent-color:var(--accent)}
 
     <!-- Desbloquear -->
     <div id="unlockForm" class="hidden">
+      <!-- Usuario oculto: el gestor de contraseñas del navegador guarda la clave junto a este
+           campo en vez de usar el buscador como "usuario" (antes ponía el correo en el buscador). -->
+      <input type="text" name="username" autocomplete="username" value="TSI Vault" tabindex="-1" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
       <input type="password" id="unlockPw" placeholder="Clave maestra" autocomplete="current-password" style="text-align:center">
       <div style="font-size:11.5px;color:var(--muted);margin-top:8px">¿Olvidaste tu clave? También puedes escribir aquí tu Llave de Recuperación.</div>
       <button class="btn" style="width:100%;margin-top:14px" onclick="doUnlock()">🔓 Desbloquear</button>
@@ -1019,6 +1022,9 @@ document.addEventListener('input', e=>{
 function enterApp(){
   document.getElementById('lockScreen').classList.add('hidden');
   document.getElementById('app').classList.remove('hidden');
+  // El buscador siempre empieza vacío (por si el navegador lo autocompletó con un correo)
+  const s = document.getElementById('search'); s.value = '';
+  setTimeout(()=>{ if(document.activeElement!==s && s.value){ s.value=''; render(); } }, 800);
   loadSettingsUI(); render(); resetLockTimer(); checkNotify();
   checkStoredLicense();
   if(driveClientIdGet()) driveSync(true); // sincroniza al desbloquear
