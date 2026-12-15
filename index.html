@@ -1813,9 +1813,12 @@ function saveDriveId(){
   setSyncStatus('ID guardado. Pulsa "Conectar y sincronizar".');
   toast('✅ ID guardado');
 }
+let syncManual = false; // true mientras corre una sincronización que el usuario pidió con ☁️
 function setSyncStatus(t){
   const el = document.getElementById('driveStatus');
   if(el) el.textContent = t;
+  // Al pulsar ☁️ desde la pantalla principal el estado de Ajustes no se ve: mostrarlo también en pantalla
+  if(syncManual && !t.startsWith('⏳')) toast(t, 7000);
 }
 function loadGis(){
   return new Promise((res, rej)=>{
@@ -1881,8 +1884,9 @@ async function driveSync(auto){
     if(!auto){ showView('Settings'); toast('Primero configura el ID de cliente en Ajustes'); }
     return;
   }
-  syncing = true;
+  syncing = true; syncManual = !auto;
   setSyncStatus('⏳ Sincronizando…');
+  if(!auto) toast('⏳ Sincronizando con Google Drive…', 15000);
   try{
     let tok;
     if(auto){
@@ -1918,9 +1922,9 @@ async function driveSync(auto){
         // con la clave nueva.
         try{ remote = await decryptDataWithDek(blob, dek); staleWraps = true; }
         catch(e2){
-          setSyncStatus('❌ El archivo de Drive usa OTRA clave maestra. Usa la misma clave en todos los dispositivos, o reemplaza el archivo de Drive con esta bóveda.');
+          setSyncStatus('❌ El archivo de Drive usa OTRA clave maestra. Usa la misma clave en todos los dispositivos, o reemplaza el archivo de Drive con esta bóveda (Más → Sincronización automática).');
           pendingReplaceId = id; showReplaceBtn(true);
-          syncing = false; return;
+          syncing = false; syncManual = false; return;
         }
       }
       pendingReplaceId = null; showReplaceBtn(false);
@@ -1955,9 +1959,7 @@ async function driveSync(auto){
       else if(changedLocally) setSyncStatus('⬇️ Datos actualizados desde Drive ('+vault.entries.length+' credenciales)');
       else if(remoteNeedsUpdate) setSyncStatus('⬆️ Drive actualizado ('+vault.entries.length+' credenciales)');
       else setSyncStatus('✅ Todo sincronizado ('+vault.entries.length+' credenciales)');
-      if(changedLocally && !auto) toast('🔀 Sincronizado y combinado con Drive');
     }
-    if(!auto) toast('☁️ Sincronización completa');
   }catch(e){
     console.error('Sync:', e);
     const tipo = (e && (e.type || e.error || e.message)) || '';
@@ -1967,9 +1969,8 @@ async function driveSync(auto){
       setSyncStatus('❌ No se dio permiso a Google Drive. Pulsa ☁️ y acepta el permiso.');
     else
       setSyncStatus('❌ Error de sincronización ('+tipo+'). Revisa tu conexión o el ID de cliente.');
-    if(!auto) toast('❌ Error al sincronizar');
   }
-  syncing = false;
+  syncing = false; syncManual = false;
 }
 
 /* ---------- Notificaciones ---------- */
@@ -2009,11 +2010,11 @@ function showView(v){
 
 /* ---------- Toast ---------- */
 let toastT=null;
-function toast(msg){
+function toast(msg, ms){
   document.querySelectorAll('.toast').forEach(t=>t.remove());
   const t=document.createElement('div'); t.className='toast'; t.textContent=msg;
   document.body.appendChild(t);
-  clearTimeout(toastT); toastT=setTimeout(()=>t.remove(), 2600);
+  clearTimeout(toastT); toastT=setTimeout(()=>t.remove(), ms || 2600);
 }
 
 /* Enter para desbloquear */
